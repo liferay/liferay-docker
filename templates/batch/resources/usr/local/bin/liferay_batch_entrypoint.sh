@@ -25,6 +25,45 @@ function execute_curl {
 	return 0
 }
 
+function get_oauth2_client_assertion {
+	local modulus
+
+	modulus=$(openssl rsa -in "${LIFERAY_BATCH_OAUTH2_PRIVATE_KEY_DIR}/private.key" -modulus -noout | sed --expression "s/^Modulus=//")
+
+	local n
+
+	n=$(printf "%b" "$(sed --expression "s/../\\\\x&/g" <<< "${modulus}")" | _get_base64url)
+
+	local kid
+
+	kid=$(printf "{\"e\":\"AQAB\",\"kty\":\"RSA\",\"n\":\"%s\"}" "${n}" | openssl dgst -binary -sha256 | _get_base64url)
+
+	local header
+
+	header=$(jq --arg kid "${kid}" --compact-output --null-input "{alg: \"RS256\", kid: \$kid, typ: \"JWT\"}" | _get_base64url)
+
+	local now=${EPOCHSECONDS}
+
+	local claims
+
+	claims=$(\
+		jq \
+			--arg aud "${LIFERAY_BATCH_DXP_URL}${LIFERAY_BATCH_OAUTH2_TOKEN_URI}" \
+			--arg client_id "${LIFERAY_BATCH_OAUTH2_CLIENT_ID}" \
+			--arg jti "$(cat /proc/sys/kernel/random/uuid)" \
+			--argjson now "${now}" \
+			--compact-output \
+			--null-input \
+			"{aud: \$aud, exp: (\$now + 120), iat: \$now, iss: \$client_id, jti: \$jti, sub: \$client_id}" | \
+			_get_base64url)
+
+	local signature
+
+	signature=$(printf "%s.%s" "${header}" "${claims}" | openssl dgst -sha256 -sign "${LIFERAY_BATCH_OAUTH2_PRIVATE_KEY_DIR}/private.key" | _get_base64url)
+
+	echo "${header}.${claims}.${signature}"
+}
+
 function is_transient_http_status {
 	if [ "${LIFERAY_BATCH_HTTP_STATUS}" == "000" ] ||
 	   [[ "${LIFERAY_BATCH_HTTP_STATUS}" -ge 500 ]]
@@ -81,6 +120,11 @@ function main {
 		LIFERAY_BATCH_MAX_WAIT_SECONDS=540
 	fi
 
+	if [ ! -n "${LIFERAY_BATCH_OAUTH2_PRIVATE_KEY_DIR}" ]
+	then
+		LIFERAY_BATCH_OAUTH2_PRIVATE_KEY_DIR="/etc/liferay/lxc/oauth2-private-key"
+	fi
+
 	if [ ! -n "${LIFERAY_BATCH_SITE_INITIALIZER_DIR}" ]
 	then
 		LIFERAY_BATCH_SITE_INITIALIZER_DIR="/opt/liferay/site-initializer"
@@ -106,9 +150,22 @@ function main {
 	fi
 
 	LIFERAY_BATCH_DXP_URL="$(cat "${LIFERAY_ROUTES_DXP}/com.liferay.lxc.dxp.server.protocol")://${lxc_dxp_main_domain}"
-	LIFERAY_BATCH_OAUTH2_CLIENT_ID=$(cat "${LIFERAY_ROUTES_CLIENT_EXTENSION}/${LIFERAY_BATCH_OAUTH_APP_ERC}.oauth2.headless.server.client.id")
-	LIFERAY_BATCH_OAUTH2_CLIENT_SECRET=$(cat "${LIFERAY_ROUTES_CLIENT_EXTENSION}/${LIFERAY_BATCH_OAUTH_APP_ERC}.oauth2.headless.server.client.secret")
-	LIFERAY_BATCH_OAUTH2_TOKEN_URI=$(cat "${LIFERAY_ROUTES_CLIENT_EXTENSION}/${LIFERAY_BATCH_OAUTH_APP_ERC}.oauth2.token.uri")
+	LIFERAY_BATCH_OAUTH2_TOKEN_URI="/o/oauth2/token"
+
+	if [ -f "${LIFERAY_ROUTES_CLIENT_EXTENSION}/${LIFERAY_BATCH_OAUTH_APP_ERC}.oauth2.token.uri" ]
+	then
+		LIFERAY_BATCH_OAUTH2_TOKEN_URI=$(cat "${LIFERAY_ROUTES_CLIENT_EXTENSION}/${LIFERAY_BATCH_OAUTH_APP_ERC}.oauth2.token.uri")
+	fi
+
+	if [ -f "${LIFERAY_BATCH_OAUTH2_PRIVATE_KEY_DIR}/private.key" ]
+	then
+		log "Authenticating with private_key_jwt."
+
+		LIFERAY_BATCH_OAUTH2_CLIENT_ID=$(cat "${LIFERAY_BATCH_OAUTH2_PRIVATE_KEY_DIR}/${LIFERAY_BATCH_OAUTH_APP_ERC}.oauth2.headless.server.client.id")
+	else
+		LIFERAY_BATCH_OAUTH2_CLIENT_ID=$(cat "${LIFERAY_ROUTES_CLIENT_EXTENSION}/${LIFERAY_BATCH_OAUTH_APP_ERC}.oauth2.headless.server.client.id")
+		LIFERAY_BATCH_OAUTH2_CLIENT_SECRET=$(cat "${LIFERAY_ROUTES_CLIENT_EXTENSION}/${LIFERAY_BATCH_OAUTH_APP_ERC}.oauth2.headless.server.client.secret")
+	fi
 
 	log "DXP URL: ${LIFERAY_BATCH_DXP_URL}"
 
@@ -205,8 +262,15 @@ function refresh_oauth2_access_token {
 }
 
 function request_oauth2_access_token {
+	local client_authentication="client_secret=${LIFERAY_BATCH_OAUTH2_CLIENT_SECRET}"
+
+	if [ -f "${LIFERAY_BATCH_OAUTH2_PRIVATE_KEY_DIR}/private.key" ]
+	then
+		client_authentication="client_assertion=$(get_oauth2_client_assertion)&client_assertion_type=urn%3Aietf%3Aparams%3Aoauth%3Aclient-assertion-type%3Ajwt-bearer"
+	fi
+
 	if ! execute_curl \
-			--data "client_id=${LIFERAY_BATCH_OAUTH2_CLIENT_ID}&client_secret=${LIFERAY_BATCH_OAUTH2_CLIENT_SECRET}&grant_type=client_credentials" \
+			--data "${client_authentication}&client_id=${LIFERAY_BATCH_OAUTH2_CLIENT_ID}&grant_type=client_credentials" \
 			--header "Content-type: application/x-www-form-urlencoded" \
 			--request POST \
 			${LIFERAY_BATCH_CURL_OPTIONS} \
@@ -314,6 +378,10 @@ function wait_for_import_task {
 			sleep_seconds=$((sleep_seconds * 2))
 		fi
 	done
+}
+
+function _get_base64url {
+	base64 --wrap=0 | tr "+/" "-_" | tr --delete "="
 }
 
 function _process_batch_data_file {

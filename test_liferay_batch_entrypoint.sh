@@ -3,6 +3,7 @@
 source ./_test_common.sh
 
 function main {
+	test_liferay_batch_entrypoint_authenticates_with_private_key_jwt
 	test_liferay_batch_entrypoint_encodes_query_parameter_keys
 	test_liferay_batch_entrypoint_forwards_configuration
 	test_liferay_batch_entrypoint_import_task_status
@@ -37,6 +38,7 @@ function set_up {
 
 	touch "${_TEST_FIXTURE_DIR}/poll_count"
 	touch "${_TEST_FIXTURE_DIR}/post_url"
+	touch "${_TEST_FIXTURE_DIR}/token_request"
 
 	_write_curl_stub
 
@@ -50,6 +52,7 @@ function set_up {
 	export _TEST_POST_URL_FILE="${_TEST_FIXTURE_DIR}/post_url"
 	export _TEST_TOKEN_BODY="{\"access_token\": \"token\", \"expires_in\": 600}"
 	export _TEST_TOKEN_HTTP_STATUS="200"
+	export _TEST_TOKEN_REQUEST_FILE="${_TEST_FIXTURE_DIR}/token_request"
 }
 
 function tear_down {
@@ -70,6 +73,30 @@ function tear_down {
 	unset _TEST_POST_URL_FILE
 	unset _TEST_TOKEN_BODY
 	unset _TEST_TOKEN_HTTP_STATUS
+	unset _TEST_TOKEN_REQUEST_FILE
+}
+
+function test_liferay_batch_entrypoint_authenticates_with_private_key_jwt {
+	set_up
+
+	mkdir --parents "${_TEST_FIXTURE_DIR}/oauth2-private-key"
+
+	openssl genpkey -algorithm RSA -out "${_TEST_FIXTURE_DIR}/oauth2-private-key/private.key" -pkeyopt rsa_keygen_bits:2048 2> /dev/null
+
+	echo "id-private-key-jwt" > "${_TEST_FIXTURE_DIR}/oauth2-private-key/test.oauth2.headless.server.client.id"
+
+	_TEST_ENTRYPOINT_OUTPUT=$(LIFERAY_BATCH_OAUTH2_PRIVATE_KEY_DIR="${_TEST_FIXTURE_DIR}/oauth2-private-key" _run_entrypoint)
+
+	_TEST_ENTRYPOINT_EXIT_CODE=${?}
+
+	assert_equals \
+		"$(_output_contains "Authenticating with private_key_jwt.")" "true" \
+		"$(_token_request_contains "client_assertion_type=urn%3Aietf%3Aparams%3Aoauth%3Aclient-assertion-type%3Ajwt-bearer")" "true" \
+		"$(_token_request_contains "client_id=id-private-key-jwt")" "true" \
+		"$(_token_request_contains "client_secret=")" "false" \
+		"${_TEST_ENTRYPOINT_EXIT_CODE}" "0"
+
+	tear_down
 }
 
 function test_liferay_batch_entrypoint_encodes_query_parameter_keys {
@@ -336,6 +363,7 @@ function _run_entrypoint {
 	PATH="${_TEST_FIXTURE_DIR}/bin:${PATH}" \
 	TMPDIR="${_TEST_FIXTURE_DIR}/tmp" \
 	LIFERAY_BATCH_DIR="${_TEST_FIXTURE_DIR}/batch" \
+	LIFERAY_BATCH_OAUTH2_PRIVATE_KEY_DIR="${LIFERAY_BATCH_OAUTH2_PRIVATE_KEY_DIR-${_TEST_FIXTURE_DIR}/no-oauth2-private-key}" \
 	LIFERAY_BATCH_OAUTH_APP_ERC="${LIFERAY_BATCH_OAUTH_APP_ERC-test}" \
 	LIFERAY_BATCH_SITE_INITIALIZER_DIR="${_TEST_FIXTURE_DIR}/no-site-initializer" \
 	LIFERAY_ROUTES_CLIENT_EXTENSION="${_TEST_FIXTURE_DIR}/lxc/ext-init-metadata" \
@@ -373,6 +401,19 @@ function _test_liferay_batch_entrypoint_import_task_status {
 	tear_down
 }
 
+function _token_request_contains {
+	if [[ "$(cat "${_TEST_FIXTURE_DIR}/token_request")" == *"${1}"* ]]
+	then
+		echo "true"
+
+		return 0
+	fi
+
+	echo "false"
+
+	return 1
+}
+
 function _write_curl_stub {
 	cat > "${_TEST_FIXTURE_DIR}/bin/curl" <<-STUB_EOF
 		#!/bin/bash
@@ -381,6 +422,8 @@ function _write_curl_stub {
 
 		if [[ "\${url}" == */o/oauth2/token ]]
 		then
+			echo "\${@}" > "\${_TEST_TOKEN_REQUEST_FILE}"
+
 			echo "\${_TEST_TOKEN_BODY}"
 			echo "\${_TEST_TOKEN_HTTP_STATUS}"
 		elif [[ "\${url}" == */by-external-reference-code/* ]]
