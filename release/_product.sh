@@ -391,7 +391,7 @@ function deploy_opensearch {
 }
 
 function get_java_specification_version {
-	if echo "${JAVA_HOME}" | grep --extended-regexp "jdk8|zulu8" &> /dev/null
+	if echo "${JAVA_HOME}" | grep --extended-regexp "jdk8|zulu-8|zulu8" &> /dev/null
 	then
 		echo "1.8"
 	fi

@@ -4,7 +4,7 @@ source ../_liferay_common.sh
 source ../_release_common.sh
 
 function set_jdk_version_and_parameters {
-	local jdk_version="zulu8"
+	local jdk_version="zulu-8.0.502"
 
 	if is_quarterly_release
 	then
@@ -66,12 +66,12 @@ function set_jdk_version_and_parameters {
 
 	lc_log INFO "Java release:\n $(cat "${JAVA_HOME}/release")"
 
-	if [ "${jdk_version}" == "zulu8" ] && [[ ! "${JAVA_OPTS}" =~ "-XX:MaxPermSize" ]]
+	if [ "${jdk_version}" == "zulu-8.0.502" ] && [[ ! "${JAVA_OPTS}" =~ "-XX:MaxPermSize" ]]
 	then
 		JAVA_OPTS="${JAVA_OPTS} -XX:MaxPermSize=256m"
 	fi
 
-	if [ "${jdk_version}" != "zulu8" ]
+	if [ "${jdk_version}" != "zulu-8.0.502" ]
 	then
 		JAVA_OPTS=$(echo "${JAVA_OPTS}" | sed --expression "s/-XX:MaxPermSize=[^ ]*//g")
 	fi
@@ -203,9 +203,9 @@ function _get_jdk_download_url {
 		return "${LIFERAY_COMMON_EXIT_CODE_OK}"
 	fi
 
-	if [ "${jdk_version}" == "zulu8" ]
+	if [ "${jdk_version}" == "zulu-8.0.502" ]
 	then
-		echo "https://api.azul.com/zulu/download/community/v1.0/bundles/latest/binary/?arch=${arch}&bundle_type=jdk&ext=tar.gz&hw_bitness=64&java_version=8.0.382&javafx=false&os=linux"
+		echo "https://cdn.azul.com/zulu/bin/zulu8.96.0.19-ca-jdk8.0.502-linux_${arch}.tar.gz"
 
 		return "${LIFERAY_COMMON_EXIT_CODE_OK}"
 	fi

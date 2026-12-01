@@ -43,7 +43,7 @@ function set_up {
 
 	local jdk_version
 
-	for jdk_version in openjdk-17.0.2 openjdk-21.0.2 zulu-17.0.18+8 zulu8
+	for jdk_version in openjdk-17.0.2 openjdk-21.0.2 zulu-17.0.18+8 zulu-8.0.502
 	do
 		mkdir --parents "${_TEST_JDK_DIR}/default_jdk/${jdk_version}"
 	done
@@ -106,7 +106,7 @@ function test_jdk_resolve_jdk_install {
 
 	_test_jdk_resolve_jdk_install "openjdk-17.0.2" "${_TEST_JDK_DIR}/default_jdk/openjdk-17.0.2"
 	_test_jdk_resolve_jdk_install "zulu-17.0.18+8" "${_TEST_JDK_DIR}/default_jdk/zulu-17.0.18+8"
-	_test_jdk_resolve_jdk_install "zulu8" "${_TEST_JDK_DIR}/default_jdk/zulu8"
+	_test_jdk_resolve_jdk_install "zulu-8.0.502" "${_TEST_JDK_DIR}/default_jdk/zulu-8.0.502"
 
 	rm --force --recursive "${_TEST_JDK_DIR}/default_jdk/zulu-17.0.18+8"
 
@@ -121,8 +121,8 @@ function test_jdk_set_jdk_version_and_parameters {
 
 	_test_jdk_set_jdk_version_and_parameters "2024.q1.26-lts" "zulu-17.0.18+8" "${_JDK_PARAMETERS_17}"
 	_test_jdk_set_jdk_version_and_parameters "2024.q1.27-lts" "zulu-17.0.18+8" "${_JDK_PARAMETERS_17}"
-	_test_jdk_set_jdk_version_and_parameters "2024.q2.0" "zulu8" "${_JDK_PARAMETERS_8}"
-	_test_jdk_set_jdk_version_and_parameters "2024.q3.0" "zulu8" "${_JDK_PARAMETERS_8}"
+	_test_jdk_set_jdk_version_and_parameters "2024.q2.0" "zulu-8.0.502" "${_JDK_PARAMETERS_8}"
+	_test_jdk_set_jdk_version_and_parameters "2024.q3.0" "zulu-8.0.502" "${_JDK_PARAMETERS_8}"
 	_test_jdk_set_jdk_version_and_parameters "2025.q1.0-lts" "openjdk-17.0.2" "${_JDK_PARAMETERS_17}"
 	_test_jdk_set_jdk_version_and_parameters "2025.q1.23-lts" "zulu-17.0.18+8" "${_JDK_PARAMETERS_17}"
 	_test_jdk_set_jdk_version_and_parameters "2025.q1.24-lts" "zulu-17.0.18+8" "${_JDK_PARAMETERS_17}"
@@ -134,8 +134,8 @@ function test_jdk_set_jdk_version_and_parameters {
 	_test_jdk_set_jdk_version_and_parameters "2026.q4.0-cms" "openjdk-21.0.2" "${_JDK_PARAMETERS_21}"
 	_test_jdk_set_jdk_version_and_parameters "2026.q4.5" "openjdk-21.0.2" "${_JDK_PARAMETERS_21}"
 	_test_jdk_set_jdk_version_and_parameters "2027.q1.0-lts" "openjdk-21.0.2" "${_JDK_PARAMETERS_21}"
-	_test_jdk_set_jdk_version_and_parameters "7.3.10-u36" "zulu8" "${_JDK_PARAMETERS_8}"
-	_test_jdk_set_jdk_version_and_parameters "7.4.13-u131" "zulu8" "${_JDK_PARAMETERS_8}"
+	_test_jdk_set_jdk_version_and_parameters "7.3.10-u36" "zulu-8.0.502" "${_JDK_PARAMETERS_8}"
+	_test_jdk_set_jdk_version_and_parameters "7.4.13-u131" "zulu-8.0.502" "${_JDK_PARAMETERS_8}"
 	_test_jdk_set_jdk_version_and_parameters "7.4.13-u132" "openjdk-17.0.2" "${_JDK_PARAMETERS_17}"
 	_test_jdk_set_jdk_version_and_parameters "7.4.13-u153" "openjdk-17.0.2" "${_JDK_PARAMETERS_17}"
 	_test_jdk_set_jdk_version_and_parameters "7.4.13-u154" "openjdk-21.0.2" "${_JDK_PARAMETERS_21}"
