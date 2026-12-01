@@ -196,9 +196,9 @@ function _get_jdk_download_url {
 		return "${LIFERAY_COMMON_EXIT_CODE_OK}"
 	fi
 
-	if [[ "${jdk_version}" == zulu-17* ]]
+	if [ "${jdk_version}" == "zulu-17.0.18+8" ]
 	then
-		echo "https://api.azul.com/zulu/download/community/v1.0/bundles/latest/binary/?arch=${arch}&bundle_type=jdk&ext=tar.gz&hw_bitness=64&java_version=$(echo "${jdk_version}" | sed --regexp-extended --expression "s/^zulu-//; s/\+.*$//")&javafx=false&os=linux"
+		echo "https://cdn.azul.com/zulu/bin/zulu17.64.17-ca-crac-jdk17.0.18-linux_${arch}.tar.gz"
 
 		return "${LIFERAY_COMMON_EXIT_CODE_OK}"
 	fi

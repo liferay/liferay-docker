@@ -94,10 +94,10 @@ function test_jdk_get_jdk_download_url {
 		"https://download.java.net/java/GA/jdk21.0.2/f2283984656d49d69e91c558476027ac/13/GPL/openjdk-21.0.2_linux-x64_bin.tar.gz"
 	_test_jdk_get_jdk_download_url \
 		"aarch64" "zulu-17.0.18+8" \
-		"https://api.azul.com/zulu/download/community/v1.0/bundles/latest/binary/?arch=aarch64&bundle_type=jdk&ext=tar.gz&hw_bitness=64&java_version=17.0.18&javafx=false&os=linux"
+		"https://cdn.azul.com/zulu/bin/zulu17.64.17-ca-crac-jdk17.0.18-linux_aarch64.tar.gz"
 	_test_jdk_get_jdk_download_url \
 		"x64" "zulu-17.0.18+8" \
-		"https://api.azul.com/zulu/download/community/v1.0/bundles/latest/binary/?arch=x64&bundle_type=jdk&ext=tar.gz&hw_bitness=64&java_version=17.0.18&javafx=false&os=linux"
+		"https://cdn.azul.com/zulu/bin/zulu17.64.17-ca-crac-jdk17.0.18-linux_x64.tar.gz"
 	_test_jdk_get_jdk_download_url \
 		"aarch64" "zulu-8.0.502" \
 		"https://cdn.azul.com/zulu/bin/zulu8.96.0.19-ca-jdk8.0.502-linux_aarch64.tar.gz"
