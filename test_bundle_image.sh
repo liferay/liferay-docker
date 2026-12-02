@@ -95,6 +95,7 @@ function main {
 		test_docker_image_fix_pack_installed
 		test_docker_image_hotfix_installed
 		test_docker_image_patching_tool_updated
+		test_docker_image_run_gogo_command
 		test_docker_image_scripts_1
 		test_docker_image_scripts_2
 	fi
@@ -268,6 +269,19 @@ function test_docker_image_patching_tool_updated {
 
 			echo "Unable to update the Patching Tool."
 		fi
+	fi
+}
+
+function test_docker_image_run_gogo_command {
+	local output=$(docker exec "${CONTAINER_ID}" /usr/local/bin/run_gogo_command.sh lb)
+
+	if [[ "${output}" =~ .*"OSGi System Bundle".* ]]
+	then
+		log_test_success
+	else
+		log_test_failure
+
+		echo "Unable to run lb in the Gogo shell."
 	fi
 }
 
