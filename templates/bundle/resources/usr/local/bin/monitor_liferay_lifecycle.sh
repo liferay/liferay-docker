@@ -139,15 +139,7 @@ function main {
 
 		if [ "${modules_active}" == "false" ] && [ "${started}" == "true" ]
 		then
-			local telnet_content=$(
-				(
-					sleep 1
-
-					echo "ss"
-
-					sleep 2
-				) | telnet 127.0.0.1 11311 2> /dev/null
-			)
+			local telnet_content=$(run_gogo_command ss)
 
 			local active_count=$( \
 				echo "${telnet_content}" | \
@@ -161,7 +153,10 @@ function main {
 						--extended-regexp \
 						"${LIFERAY_CONTAINER_STATUS_ACTIVE_MODULES}")
 
-			if [[ "${module_count}" -eq 0 ]]
+			if [ -z "${telnet_content}" ]
+			then
+				lecho "Unable to list the modules in the Gogo shell."
+			elif [[ "${module_count}" -eq 0 ]]
 			then
 				lecho "No modules are available that match: ${LIFERAY_CONTAINER_STATUS_ACTIVE_MODULES}"
 			elif [[ "${module_count}" -eq "${active_count}" ]]
