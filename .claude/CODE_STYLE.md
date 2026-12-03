@@ -199,12 +199,15 @@ git remote add upstream git@github.com:liferay/"${1}".git
 	- `${var##*:}` becomes `echo "${var}" | awk -F ":" '{print $NF}'`
 	- `${var%.*}` becomes `echo "${var}" | sed --expression "s/\.[^.]*$//"`
 	- `${var#prefix}` becomes `echo "${var}" | sed --expression "s/^prefix//"`
+	- `${var%suffix}` becomes `echo "${var}" | sed --expression "s/suffix$//"`
 	- `${var/a/b}` becomes `echo "${var}" | sed --expression "s/a/b/"`
 
-	Every other parameter expansion (`${var:-default}`, `${var:offset:length}`, `${#var}`, etc.) is permitted and must be left unchanged.
+	Every other parameter expansion (`${var:-default}`, `${var:offset:length}`, `${#var}`, etc.) is permitted and must be left unchanged, except that a test of how a string starts or ends uses pattern matching, not a substring: `[[ "${var}" == *"suffix" ]]`, not `[ "${var: -6}" == "suffix" ]`.
 
 ```bash
 file_name=$(basename "${1}")
+
+output=$(echo "${buffer}" | sed --expression "s/g! $//")
 
 version=$(echo "${artifact}" | awk -F ":" '{print $NF}')
 ```
@@ -293,12 +296,14 @@ sed --expression "s/\n$//" --null-data "${file}.sha512"
 echo "${date}" | sed --expression "s/[^0-9-]//g"
 ```
 
-- Put a space between a redirection operator and its target file: `command &> /dev/null`, not `command &>/dev/null`. This covers `>`, `>>`, `<`, `2>`, `&>`, and the like. File-descriptor duplication (`2>&1`, `>&2`) and process substitution (`<(...)`, `>(...)`) are single tokens and stay attached.
+- Put a space between a redirection operator and its target file: `command &> /dev/null`, not `command &>/dev/null`. This covers `>`, `>>`, `<`, `2>`, `&>`, and the like. File-descriptor duplication to a literal descriptor (`2>&1`, `>&2`) and process substitution (`<(...)`, `>(...)`) are single tokens and stay attached. Duplication to a descriptor held in a variable takes the space like any other target: `>& "${GOGO[1]}"` and `<& "${GOGO[0]}"`, not `>&"${GOGO[1]}"`.
 
 ```bash
 git remote get-url upstream &> /dev/null
 
 tail --lines=1 2> /dev/null
+
+echo "${1}" >& "${GOGO[1]}"
 ```
 
 ### Command Flags
