@@ -296,7 +296,7 @@ sed --expression "s/\n$//" --null-data "${file}.sha512"
 echo "${date}" | sed --expression "s/[^0-9-]//g"
 ```
 
-- Put a space between a redirection operator and its target file: `command &> /dev/null`, not `command &>/dev/null`. This covers `>`, `>>`, `<`, `2>`, `&>`, and the like. File-descriptor duplication to a literal descriptor (`2>&1`, `>&2`) and process substitution (`<(...)`, `>(...)`) are single tokens and stay attached. Duplication to a descriptor held in a variable takes the space like any other target: `>& "${GOGO[1]}"` and `<& "${GOGO[0]}"`, not `>&"${GOGO[1]}"`.
+- Put a space between a redirection operator and its target: `command &> /dev/null`, not `command &>/dev/null`. This applies to files (`>`, `>>`, `<`, `2>`, `&>`, and the like) and to descriptors held in variables (`>& "${GOGO[1]}"`, not `>&"${GOGO[1]}"`). Only two forms stay attached because they are single tokens: duplication to a literal descriptor (`2>&1`, `>&2`) and process substitution (`<(...)`, `>(...)`).
 
 ```bash
 git remote get-url upstream &> /dev/null
