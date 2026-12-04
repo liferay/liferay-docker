@@ -934,6 +934,7 @@ quarterly:
     2026.q3.10:
     2026.q4.0:
     2026.q4.1:
+    2026.q4.2:
         latest: true
 snapshot:
     snapshot-master:
