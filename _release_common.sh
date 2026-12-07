@@ -260,6 +260,15 @@ function get_tomcat_bundle_name {
 	fi
 }
 
+function has_test_bom_support {
+	if is_quarterly_release "${1}" || is_7_4_u_release "${1}"
+	then
+		return 0
+	fi
+
+	return 1
+}
+
 function is_7_3_release {
 	if [[ "$(_get_product_version "${1}")" == 7.3* ]]
 	then
