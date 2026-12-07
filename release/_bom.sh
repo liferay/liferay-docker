@@ -521,9 +521,9 @@ function generate_pom_release_bom_test {
 		return "${LIFERAY_COMMON_EXIT_CODE_SKIPPED}"
 	fi
 
-	if ! is_quarterly_release
+	if ! has_test_bom_support
 	then
-		lc_log INFO "The test BOM should be generated only for quarterly releases."
+		lc_log INFO "The test BOM should not be generated for ${_PRODUCT_VERSION}."
 
 		return "${LIFERAY_COMMON_EXIT_CODE_SKIPPED}"
 	fi
