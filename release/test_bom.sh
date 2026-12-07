@@ -306,7 +306,7 @@ function test_bom_not_generate_boms {
 }
 
 function test_bom_not_generate_pom_release_bom_test_dxp {
-	_PRODUCT_VERSION="7.4.13-u147"
+	_PRODUCT_VERSION="7.3.10-u36"
 
 	generate_pom_release_bom_test &> /dev/null
 
