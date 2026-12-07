@@ -32,6 +32,7 @@ function main {
 		test_release_common_get_target_platform_version
 		test_release_common_get_today
 		test_release_common_get_tomcat_bundle_name
+		test_release_common_has_test_bom_support
 		test_release_common_is_7_3_release
 		test_release_common_is_7_3_u_release
 		test_release_common_is_7_4_release
@@ -263,6 +264,14 @@ function test_release_common_get_tomcat_bundle_name {
 	unset LIFERAY_RELEASE_CMS
 	unset LIFERAY_RELEASE_PRODUCT_NAME
 	unset _BUILD_TIMESTAMP
+}
+
+function test_release_common_has_test_bom_support {
+	_test_release_common_has_test_bom_support "2024.q2.6" "0"
+	_test_release_common_has_test_bom_support "2025.q1.2-lts" "0"
+	_test_release_common_has_test_bom_support "7.3.10-u36" "1"
+	_test_release_common_has_test_bom_support "7.4.13-u147" "0"
+	_test_release_common_has_test_bom_support "7.4.3.132-ga132" "1"
 }
 
 function test_release_common_is_7_3_release {
@@ -568,6 +577,12 @@ function _test_release_common_get_tomcat_bundle_name {
 	_PRODUCT_VERSION=${1}
 
 	assert_equals "$(get_tomcat_bundle_name)" "${2}"
+}
+
+function _test_release_common_has_test_bom_support {
+	has_test_bom_support "${1}"
+
+	assert_equals "${?}" "${2}"
 }
 
 function _test_release_common_is_7_3_release {
