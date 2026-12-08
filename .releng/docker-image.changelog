@@ -2958,3 +2958,10 @@ docker.image.git.id-11.0.33=a7b7ee8373d7365465c18c3295ca83bc88577741
 
 docker.image.change.log-11.0.34=LPD-118689
 docker.image.git.id-11.0.34=efe3ca6fb615a8096e624173323187cfd6839bbb
+
+#
+# Liferay Docker Image Version 11.0.35
+#
+
+docker.image.change.log-11.0.35=LPD-119517
+docker.image.git.id-11.0.35=be7a4b30ef310a4e23a29ae70e837dedb8a0e82c
