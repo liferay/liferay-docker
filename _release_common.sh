@@ -490,7 +490,7 @@ function _compare_product_versions {
 			return 1
 		fi
 	elif is_quarterly_release "${product_version_1}" &&
-	     is_quarterly_release "${product_version_2}"
+		 is_quarterly_release "${product_version_2}"
 	then
 		if [ "$(get_release_year "${product_version_1}")" "${operator_1}" "$(get_release_year "${product_version_2}")" ]
 		then

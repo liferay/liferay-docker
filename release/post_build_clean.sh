@@ -15,9 +15,9 @@ function main {
 
 		_clean_up_repository "liferay-portal-ee"
 	elif [ "${current_job}" == "build-hotfix" ] ||
-	     [ "${current_job}" == "build-release" ] ||
-	     [ "${current_job}" == "build-release-nightly" ] ||
-	     [ "${current_job}" == "release-gold" ]
+		 [ "${current_job}" == "build-release" ] ||
+		 [ "${current_job}" == "build-release-nightly" ] ||
+		 [ "${current_job}" == "release-gold" ]
 	then
 		local buildkit_container_name=$( \
 			docker ps --filter "name=buildkit" --format "{{.Names}}")
