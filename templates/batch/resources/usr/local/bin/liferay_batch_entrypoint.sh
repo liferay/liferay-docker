@@ -26,40 +26,47 @@ function execute_curl {
 }
 
 function get_oauth2_client_assertion {
-	local modulus
+	local private_key_file="${LIFERAY_BATCH_OAUTH2_PRIVATE_KEY_DIR}/private.key"
 
-	modulus=$(openssl rsa -in "${LIFERAY_BATCH_OAUTH2_PRIVATE_KEY_DIR}/private.key" -modulus -noout | sed --expression "s/^Modulus=//")
+	local modulus=$( \
+		openssl rsa \
+			-in "${private_key_file}" \
+			-modulus \
+			-noout | \
+		cut --delimiter "=" --fields 2)
 
-	local n
+	if [[ "$((${#modulus} % 2))" -eq 1 ]]
+	then
+		modulus="0${modulus}"
+	fi
 
-	n=$(printf "%b" "$(sed --expression "s/../\\\\x&/g" <<< "${modulus}")" | _get_base64url)
+	local n=$( \
+		printf "%s" "${modulus}" | \
+		basenc --base16 --decode | \
+		_get_base64url)
 
-	local kid
+	local kid=$( \
+		printf "{\"e\":\"AQAB\",\"kty\":\"RSA\",\"n\":\"%s\"}" "${n}" | \
+		openssl dgst -binary -sha256 | \
+		_get_base64url)
 
-	kid=$(printf "{\"e\":\"AQAB\",\"kty\":\"RSA\",\"n\":\"%s\"}" "${n}" | openssl dgst -binary -sha256 | _get_base64url)
+	local header=$(printf "{\"alg\":\"RS256\",\"kid\":\"%s\",\"typ\":\"JWT\"}" "${kid}" | _get_base64url)
 
-	local header
-
-	header=$(jq --arg kid "${kid}" --compact-output --null-input "{alg: \"RS256\", kid: \$kid, typ: \"JWT\"}" | _get_base64url)
-
-	local now=${EPOCHSECONDS}
-
-	local claims
-
-	claims=$(\
+	local claims=$( \
 		jq \
 			--arg aud "${LIFERAY_BATCH_DXP_URL}${LIFERAY_BATCH_OAUTH2_TOKEN_URI}" \
 			--arg client_id "${LIFERAY_BATCH_OAUTH2_CLIENT_ID}" \
 			--arg jti "$(cat /proc/sys/kernel/random/uuid)" \
-			--argjson now "${now}" \
+			--argjson now "${EPOCHSECONDS}" \
 			--compact-output \
 			--null-input \
 			"{aud: \$aud, exp: (\$now + 120), iat: \$now, iss: \$client_id, jti: \$jti, sub: \$client_id}" | \
-			_get_base64url)
+		_get_base64url)
 
-	local signature
-
-	signature=$(printf "%s.%s" "${header}" "${claims}" | openssl dgst -sha256 -sign "${LIFERAY_BATCH_OAUTH2_PRIVATE_KEY_DIR}/private.key" | _get_base64url)
+	local signature=$( \
+		printf "%s.%s" "${header}" "${claims}" | \
+		openssl dgst -sha256 -sign "${private_key_file}" | \
+		_get_base64url)
 
 	echo "${header}.${claims}.${signature}"
 }
@@ -157,11 +164,42 @@ function main {
 		LIFERAY_BATCH_OAUTH2_TOKEN_URI=$(cat "${LIFERAY_ROUTES_CLIENT_EXTENSION}/${LIFERAY_BATCH_OAUTH_APP_ERC}.oauth2.token.uri")
 	fi
 
-	if [ -f "${LIFERAY_BATCH_OAUTH2_PRIVATE_KEY_DIR}/private.key" ]
+	LIFERAY_BATCH_OAUTH2_CLIENT_AUTHENTICATION_METHOD="client_secret_post"
+
+	if [ ! -f "${LIFERAY_ROUTES_CLIENT_EXTENSION}/${LIFERAY_BATCH_OAUTH_APP_ERC}.oauth2.headless.server.client.secret" ] &&
+	   [ -f "${LIFERAY_BATCH_OAUTH2_PRIVATE_KEY_DIR}/private.key" ]
 	then
 		log "Authenticating with private_key_jwt."
 
-		LIFERAY_BATCH_OAUTH2_CLIENT_ID=$(cat "${LIFERAY_BATCH_OAUTH2_PRIVATE_KEY_DIR}/${LIFERAY_BATCH_OAUTH_APP_ERC}.oauth2.headless.server.client.id")
+		LIFERAY_BATCH_OAUTH2_CLIENT_AUTHENTICATION_METHOD="private_key_jwt"
+
+		if [ -f "${LIFERAY_ROUTES_CLIENT_EXTENSION}/${LIFERAY_BATCH_OAUTH_APP_ERC}.oauth2.headless.server.client.id" ]
+		then
+			LIFERAY_BATCH_OAUTH2_CLIENT_ID=$(cat "${LIFERAY_ROUTES_CLIENT_EXTENSION}/${LIFERAY_BATCH_OAUTH_APP_ERC}.oauth2.headless.server.client.id")
+		else
+			LIFERAY_BATCH_OAUTH2_CLIENT_ID=$(cat "${LIFERAY_BATCH_OAUTH2_PRIVATE_KEY_DIR}/${LIFERAY_BATCH_OAUTH_APP_ERC}.oauth2.headless.server.client.id" 2> /dev/null)
+		fi
+
+		if [ ! -n "${LIFERAY_BATCH_OAUTH2_CLIENT_ID}" ]
+		then
+			log "Unable to find the OAuth 2 client ID for ${LIFERAY_BATCH_OAUTH_APP_ERC}." ERROR
+
+			exit 1
+		fi
+
+		local public_key_text=$( \
+			openssl pkey \
+				-in "${LIFERAY_BATCH_OAUTH2_PRIVATE_KEY_DIR}/private.key" \
+				-noout \
+				-passin pass: \
+				-text_pub 2> /dev/null < /dev/null)
+
+		if [[ "${public_key_text}" != *"Exponent: 65537 "* ]]
+		then
+			log "The private key must be an unencrypted RSA key with the public exponent 65537." ERROR
+
+			exit 1
+		fi
 	else
 		LIFERAY_BATCH_OAUTH2_CLIENT_ID=$(cat "${LIFERAY_ROUTES_CLIENT_EXTENSION}/${LIFERAY_BATCH_OAUTH_APP_ERC}.oauth2.headless.server.client.id")
 		LIFERAY_BATCH_OAUTH2_CLIENT_SECRET=$(cat "${LIFERAY_ROUTES_CLIENT_EXTENSION}/${LIFERAY_BATCH_OAUTH_APP_ERC}.oauth2.headless.server.client.secret")
@@ -264,7 +302,7 @@ function refresh_oauth2_access_token {
 function request_oauth2_access_token {
 	local client_authentication="client_secret=${LIFERAY_BATCH_OAUTH2_CLIENT_SECRET}"
 
-	if [ -f "${LIFERAY_BATCH_OAUTH2_PRIVATE_KEY_DIR}/private.key" ]
+	if [ "${LIFERAY_BATCH_OAUTH2_CLIENT_AUTHENTICATION_METHOD}" == "private_key_jwt" ]
 	then
 		client_authentication="client_assertion=$(get_oauth2_client_assertion)&client_assertion_type=urn%3Aietf%3Aparams%3Aoauth%3Aclient-assertion-type%3Ajwt-bearer"
 	fi
@@ -381,7 +419,7 @@ function wait_for_import_task {
 }
 
 function _get_base64url {
-	base64 --wrap=0 | tr "+/" "-_" | tr --delete "="
+	basenc --base64url --wrap 0 | tr --delete "="
 }
 
 function _process_batch_data_file {

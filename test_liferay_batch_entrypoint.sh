@@ -3,6 +3,7 @@
 source ./_test_common.sh
 
 function main {
+	test_liferay_batch_entrypoint_authenticates_with_client_secret_over_private_key
 	test_liferay_batch_entrypoint_authenticates_with_private_key_jwt
 	test_liferay_batch_entrypoint_encodes_query_parameter_keys
 	test_liferay_batch_entrypoint_forwards_configuration
@@ -18,6 +19,8 @@ function main {
 	test_liferay_batch_entrypoint_reports_post_error_body
 	test_liferay_batch_entrypoint_reports_unparseable_poll_response
 	test_liferay_batch_entrypoint_requires_oauth_app_erc
+	test_liferay_batch_entrypoint_requires_private_key_jwt_client_id
+	test_liferay_batch_entrypoint_requires_rsa_private_key
 	test_liferay_batch_entrypoint_retries_transient_poll_failure
 }
 
@@ -76,27 +79,29 @@ function tear_down {
 	unset _TEST_TOKEN_REQUEST_FILE
 }
 
-function test_liferay_batch_entrypoint_authenticates_with_private_key_jwt {
+function test_liferay_batch_entrypoint_authenticates_with_client_secret_over_private_key {
 	set_up
 
-	mkdir --parents "${_TEST_FIXTURE_DIR}/oauth2-private-key"
-
-	openssl genpkey -algorithm RSA -out "${_TEST_FIXTURE_DIR}/oauth2-private-key/private.key" -pkeyopt rsa_keygen_bits:2048 2> /dev/null
-
-	echo "id-private-key-jwt" > "${_TEST_FIXTURE_DIR}/oauth2-private-key/test.oauth2.headless.server.client.id"
+	_write_private_key "2048"
 
 	_TEST_ENTRYPOINT_OUTPUT=$(LIFERAY_BATCH_OAUTH2_PRIVATE_KEY_DIR="${_TEST_FIXTURE_DIR}/oauth2-private-key" _run_entrypoint)
 
 	_TEST_ENTRYPOINT_EXIT_CODE=${?}
 
 	assert_equals \
-		"$(_output_contains "Authenticating with private_key_jwt.")" "true" \
-		"$(_token_request_contains "client_assertion_type=urn%3Aietf%3Aparams%3Aoauth%3Aclient-assertion-type%3Ajwt-bearer")" "true" \
-		"$(_token_request_contains "client_id=id-private-key-jwt")" "true" \
-		"$(_token_request_contains "client_secret=")" "false" \
+		"$(_output_contains "Authenticating with private_key_jwt.")" "false" \
+		"$(_token_request_contains "client_assertion=")" "false" \
+		"$(_token_request_contains "client_id=id&")" "true" \
+		"$(_token_request_contains "client_secret=secret")" "true" \
 		"${_TEST_ENTRYPOINT_EXIT_CODE}" "0"
 
 	tear_down
+}
+
+function test_liferay_batch_entrypoint_authenticates_with_private_key_jwt {
+	_test_liferay_batch_entrypoint_authenticates_with_private_key_jwt "id" "true" "2048"
+	_test_liferay_batch_entrypoint_authenticates_with_private_key_jwt "id-private-key-jwt" "false" "2048"
+	_test_liferay_batch_entrypoint_authenticates_with_private_key_jwt "id" "true" "2044"
 }
 
 function test_liferay_batch_entrypoint_encodes_query_parameter_keys {
@@ -308,6 +313,51 @@ function test_liferay_batch_entrypoint_requires_oauth_app_erc {
 	tear_down
 }
 
+function test_liferay_batch_entrypoint_requires_private_key_jwt_client_id {
+	set_up
+
+	_write_private_key "2048"
+
+	rm "${_TEST_FIXTURE_DIR}/lxc/ext-init-metadata/test.oauth2.headless.server.client.id"
+	rm "${_TEST_FIXTURE_DIR}/lxc/ext-init-metadata/test.oauth2.headless.server.client.secret"
+	rm "${_TEST_FIXTURE_DIR}/oauth2-private-key/test.oauth2.headless.server.client.id"
+
+	_TEST_ENTRYPOINT_OUTPUT=$(LIFERAY_BATCH_OAUTH2_PRIVATE_KEY_DIR="${_TEST_FIXTURE_DIR}/oauth2-private-key" _run_entrypoint)
+
+	_TEST_ENTRYPOINT_EXIT_CODE=${?}
+
+	assert_equals \
+		"$(_output_contains "Unable to find the OAuth 2 client ID for test.")" "true" \
+		"$(wc --bytes < "${_TEST_FIXTURE_DIR}/token_request")" "0" \
+		"${_TEST_ENTRYPOINT_EXIT_CODE}" "1"
+
+	tear_down
+}
+
+function test_liferay_batch_entrypoint_requires_rsa_private_key {
+	set_up
+
+	mkdir --parents "${_TEST_FIXTURE_DIR}/oauth2-private-key"
+
+	openssl genpkey \
+		-algorithm EC \
+		-out "${_TEST_FIXTURE_DIR}/oauth2-private-key/private.key" \
+		-pkeyopt ec_paramgen_curve:P-256 2> /dev/null
+
+	rm "${_TEST_FIXTURE_DIR}/lxc/ext-init-metadata/test.oauth2.headless.server.client.secret"
+
+	_TEST_ENTRYPOINT_OUTPUT=$(LIFERAY_BATCH_OAUTH2_PRIVATE_KEY_DIR="${_TEST_FIXTURE_DIR}/oauth2-private-key" _run_entrypoint)
+
+	_TEST_ENTRYPOINT_EXIT_CODE=${?}
+
+	assert_equals \
+		"$(_output_contains "The private key must be an unencrypted RSA key with the public exponent 65537.")" "true" \
+		"$(wc --bytes < "${_TEST_FIXTURE_DIR}/token_request")" "0" \
+		"${_TEST_ENTRYPOINT_EXIT_CODE}" "1"
+
+	tear_down
+}
+
 function test_liferay_batch_entrypoint_retries_transient_poll_failure {
 	set_up
 
@@ -325,6 +375,50 @@ function test_liferay_batch_entrypoint_retries_transient_poll_failure {
 		"${_TEST_ENTRYPOINT_EXIT_CODE}" "0"
 
 	tear_down
+}
+
+function _decode_base64url {
+	local value=$(tr -- "-_" "+/")
+
+	while [[ "$((${#value} % 4))" -ne 0 ]]
+	do
+		value="${value}="
+	done
+
+	base64 --decode <<< "${value}"
+}
+
+function _get_client_assertion_part {
+	grep --only-matching "client_assertion=[^&]*" "${_TEST_FIXTURE_DIR}/token_request" | \
+		cut --delimiter "=" --fields 2 | \
+		cut --delimiter "." --fields "${1}" | \
+		_decode_base64url
+}
+
+function _get_kid {
+	local modulus=$( \
+		openssl rsa \
+			-in "${_TEST_FIXTURE_DIR}/oauth2-private-key/private.key" \
+			-modulus \
+			-noout | \
+		sed --expression "s/^Modulus=//")
+
+	if [[ "$((${#modulus} % 2))" -eq 1 ]]
+	then
+		modulus="0${modulus}"
+	fi
+
+	local n=$( \
+		printf "%b" "$(sed --expression "s/../\\\\x&/g" <<< "${modulus}")" | \
+		base64 --wrap 0 | \
+		tr "+/" "-_" | \
+		tr --delete "=")
+
+	printf "{\"e\":\"AQAB\",\"kty\":\"RSA\",\"n\":\"%s\"}" "${n}" | \
+		openssl dgst -binary -sha256 | \
+		base64 --wrap 0 | \
+		tr "+/" "-_" | \
+		tr --delete "="
 }
 
 function _output_contains {
@@ -371,6 +465,35 @@ function _run_entrypoint {
 		bash ./templates/batch/resources/usr/local/bin/liferay_batch_entrypoint.sh 2>&1
 }
 
+function _test_liferay_batch_entrypoint_authenticates_with_private_key_jwt {
+	set_up
+
+	_write_private_key "${3}"
+
+	rm "${_TEST_FIXTURE_DIR}/lxc/ext-init-metadata/test.oauth2.headless.server.client.secret"
+
+	if [ "${2}" == "false" ]
+	then
+		rm "${_TEST_FIXTURE_DIR}/lxc/ext-init-metadata/test.oauth2.headless.server.client.id"
+	fi
+
+	_TEST_ENTRYPOINT_OUTPUT=$(LIFERAY_BATCH_OAUTH2_PRIVATE_KEY_DIR="${_TEST_FIXTURE_DIR}/oauth2-private-key" _run_entrypoint)
+
+	_TEST_ENTRYPOINT_EXIT_CODE=${?}
+
+	assert_equals \
+		"$(_output_contains "Authenticating with private_key_jwt.")" "true" \
+		"$(_token_request_contains "client_assertion_type=urn%3Aietf%3Aparams%3Aoauth%3Aclient-assertion-type%3Ajwt-bearer")" "true" \
+		"$(_token_request_contains "client_id=${1}&")" "true" \
+		"$(_token_request_contains "client_secret=")" "false" \
+		"$(_get_client_assertion_part 1 | jq --raw-output ".kid")" "$(_get_kid)" \
+		"$(_get_client_assertion_part 2 | jq --raw-output "[.aud, .iss, .sub, .exp - .iat] | join(\" \")")" "http://localhost/o/oauth2/token ${1} ${1} 120" \
+		"$(_verify_client_assertion_signature)" "Verified OK" \
+		"${_TEST_ENTRYPOINT_EXIT_CODE}" "0"
+
+	tear_down
+}
+
 function _test_liferay_batch_entrypoint_forwards_configuration {
 	set_up
 
@@ -412,6 +535,36 @@ function _token_request_contains {
 	echo "false"
 
 	return 1
+}
+
+function _write_private_key {
+	mkdir --parents "${_TEST_FIXTURE_DIR}/oauth2-private-key"
+
+	openssl genpkey \
+		-algorithm RSA \
+		-out "${_TEST_FIXTURE_DIR}/oauth2-private-key/private.key" \
+		-pkeyopt "rsa_keygen_bits:${1}" 2> /dev/null
+
+	echo "id-private-key-jwt" > "${_TEST_FIXTURE_DIR}/oauth2-private-key/test.oauth2.headless.server.client.id"
+}
+
+function _verify_client_assertion_signature {
+	local client_assertion=$( \
+		grep --only-matching "client_assertion=[^&]*" "${_TEST_FIXTURE_DIR}/token_request" | \
+		cut --delimiter "=" --fields 2)
+
+	openssl pkey \
+		-in "${_TEST_FIXTURE_DIR}/oauth2-private-key/private.key" \
+		-out "${_TEST_FIXTURE_DIR}/public.key" \
+		-pubout
+
+	cut --delimiter "." --fields 3 <<< "${client_assertion}" | _decode_base64url > "${_TEST_FIXTURE_DIR}/signature"
+
+	printf "%s" "$(cut --delimiter "." --fields 1,2 <<< "${client_assertion}")" | \
+		openssl dgst \
+			-sha256 \
+			-signature "${_TEST_FIXTURE_DIR}/signature" \
+			-verify "${_TEST_FIXTURE_DIR}/public.key"
 }
 
 function _write_curl_stub {
