@@ -3,7 +3,7 @@ FROM --platform=${TARGETPLATFORM} ubuntu:resolute AS ubuntu-resolute
 COPY resources/ /
 
 RUN apt-get update && \
-	DEBIAN_FRONTEND=noninteractive TZ=Etc/UTC apt-get install --no-install-recommends --yes bash ca-certificates curl jq less libnss3 telnet tini tree unzip && \
+	DEBIAN_FRONTEND=noninteractive TZ=Etc/UTC apt-get install --no-install-recommends --yes bash ca-certificates curl jq less libnss3 openssl telnet tini tree unzip && \
 	apt-get upgrade --yes && \
 	apt-get clean
 
