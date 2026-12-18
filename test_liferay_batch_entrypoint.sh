@@ -99,9 +99,9 @@ function test_liferay_batch_entrypoint_authenticates_with_client_secret_over_pri
 }
 
 function test_liferay_batch_entrypoint_authenticates_with_private_key_jwt {
+	_test_liferay_batch_entrypoint_authenticates_with_private_key_jwt "id" "true" "2044"
 	_test_liferay_batch_entrypoint_authenticates_with_private_key_jwt "id" "true" "2048"
 	_test_liferay_batch_entrypoint_authenticates_with_private_key_jwt "id-private-key-jwt" "false" "2048"
-	_test_liferay_batch_entrypoint_authenticates_with_private_key_jwt "id" "true" "2044"
 }
 
 function test_liferay_batch_entrypoint_encodes_query_parameter_keys {
@@ -408,13 +408,13 @@ function _get_kid {
 		modulus="0${modulus}"
 	fi
 
-	local n=$( \
+	local modulus_base64url=$( \
 		printf "%b" "$(sed --expression "s/../\\\\x&/g" <<< "${modulus}")" | \
 		base64 --wrap 0 | \
 		tr "+/" "-_" | \
 		tr --delete "=")
 
-	printf "{\"e\":\"AQAB\",\"kty\":\"RSA\",\"n\":\"%s\"}" "${n}" | \
+	printf "{\"e\":\"AQAB\",\"kty\":\"RSA\",\"n\":\"%s\"}" "${modulus_base64url}" | \
 		openssl dgst -binary -sha256 | \
 		base64 --wrap 0 | \
 		tr "+/" "-_" | \
@@ -537,17 +537,6 @@ function _token_request_contains {
 	return 1
 }
 
-function _write_private_key {
-	mkdir --parents "${_TEST_FIXTURE_DIR}/oauth2-private-key"
-
-	openssl genpkey \
-		-algorithm RSA \
-		-out "${_TEST_FIXTURE_DIR}/oauth2-private-key/private.key" \
-		-pkeyopt "rsa_keygen_bits:${1}" 2> /dev/null
-
-	echo "id-private-key-jwt" > "${_TEST_FIXTURE_DIR}/oauth2-private-key/test.oauth2.headless.server.client.id"
-}
-
 function _verify_client_assertion_signature {
 	local client_assertion=$( \
 		grep --only-matching "client_assertion=[^&]*" "${_TEST_FIXTURE_DIR}/token_request" | \
@@ -558,9 +547,13 @@ function _verify_client_assertion_signature {
 		-out "${_TEST_FIXTURE_DIR}/public.key" \
 		-pubout
 
-	cut --delimiter "." --fields 3 <<< "${client_assertion}" | _decode_base64url > "${_TEST_FIXTURE_DIR}/signature"
+	cut \
+		--delimiter "." \
+		--fields 3 <<< "${client_assertion}" | \
+		_decode_base64url > "${_TEST_FIXTURE_DIR}/signature"
 
-	printf "%s" "$(cut --delimiter "." --fields 1,2 <<< "${client_assertion}")" | \
+	cut --delimiter "." --fields 1,2 <<< "${client_assertion}" | \
+		tr --delete "\n" | \
 		openssl dgst \
 			-sha256 \
 			-signature "${_TEST_FIXTURE_DIR}/signature" \
@@ -602,6 +595,17 @@ function _write_curl_stub {
 	STUB_EOF
 
 	chmod +x "${_TEST_FIXTURE_DIR}/bin/curl"
+}
+
+function _write_private_key {
+	mkdir --parents "${_TEST_FIXTURE_DIR}/oauth2-private-key"
+
+	openssl genpkey \
+		-algorithm RSA \
+		-out "${_TEST_FIXTURE_DIR}/oauth2-private-key/private.key" \
+		-pkeyopt "rsa_keygen_bits:${1}" 2> /dev/null
+
+	echo "id-private-key-jwt" > "${_TEST_FIXTURE_DIR}/oauth2-private-key/test.oauth2.headless.server.client.id"
 }
 
 main
