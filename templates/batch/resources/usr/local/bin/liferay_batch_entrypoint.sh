@@ -40,13 +40,13 @@ function get_oauth2_client_assertion {
 		modulus="0${modulus}"
 	fi
 
-	local n=$( \
+	local modulus_base64url=$( \
 		printf "%s" "${modulus}" | \
 		basenc --base16 --decode | \
 		_get_base64url)
 
 	local kid=$( \
-		printf "{\"e\":\"AQAB\",\"kty\":\"RSA\",\"n\":\"%s\"}" "${n}" | \
+		printf "{\"e\":\"AQAB\",\"kty\":\"RSA\",\"n\":\"%s\"}" "${modulus_base64url}" | \
 		openssl dgst -binary -sha256 | \
 		_get_base64url)
 
