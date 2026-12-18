@@ -318,9 +318,9 @@ function test_liferay_batch_entrypoint_requires_private_key_jwt_client_id {
 
 	_write_private_key "2048"
 
-	rm "${_TEST_FIXTURE_DIR}/lxc/ext-init-metadata/test.oauth2.headless.server.client.id"
-	rm "${_TEST_FIXTURE_DIR}/lxc/ext-init-metadata/test.oauth2.headless.server.client.secret"
-	rm "${_TEST_FIXTURE_DIR}/oauth2-private-key/test.oauth2.headless.server.client.id"
+	rm --force "${_TEST_FIXTURE_DIR}/lxc/ext-init-metadata/test.oauth2.headless.server.client.id"
+	rm --force "${_TEST_FIXTURE_DIR}/lxc/ext-init-metadata/test.oauth2.headless.server.client.secret"
+	rm --force "${_TEST_FIXTURE_DIR}/oauth2-private-key/test.oauth2.headless.server.client.id"
 
 	_TEST_ENTRYPOINT_OUTPUT=$(LIFERAY_BATCH_OAUTH2_PRIVATE_KEY_DIR="${_TEST_FIXTURE_DIR}/oauth2-private-key" _run_entrypoint)
 
@@ -344,7 +344,7 @@ function test_liferay_batch_entrypoint_requires_rsa_private_key {
 		-out "${_TEST_FIXTURE_DIR}/oauth2-private-key/private.key" \
 		-pkeyopt ec_paramgen_curve:P-256 2> /dev/null
 
-	rm "${_TEST_FIXTURE_DIR}/lxc/ext-init-metadata/test.oauth2.headless.server.client.secret"
+	rm --force "${_TEST_FIXTURE_DIR}/lxc/ext-init-metadata/test.oauth2.headless.server.client.secret"
 
 	_TEST_ENTRYPOINT_OUTPUT=$(LIFERAY_BATCH_OAUTH2_PRIVATE_KEY_DIR="${_TEST_FIXTURE_DIR}/oauth2-private-key" _run_entrypoint)
 
@@ -470,11 +470,11 @@ function _test_liferay_batch_entrypoint_authenticates_with_private_key_jwt {
 
 	_write_private_key "${3}"
 
-	rm "${_TEST_FIXTURE_DIR}/lxc/ext-init-metadata/test.oauth2.headless.server.client.secret"
+	rm --force "${_TEST_FIXTURE_DIR}/lxc/ext-init-metadata/test.oauth2.headless.server.client.secret"
 
 	if [ "${2}" == "false" ]
 	then
-		rm "${_TEST_FIXTURE_DIR}/lxc/ext-init-metadata/test.oauth2.headless.server.client.id"
+		rm --force "${_TEST_FIXTURE_DIR}/lxc/ext-init-metadata/test.oauth2.headless.server.client.id"
 	fi
 
 	_TEST_ENTRYPOINT_OUTPUT=$(LIFERAY_BATCH_OAUTH2_PRIVATE_KEY_DIR="${_TEST_FIXTURE_DIR}/oauth2-private-key" _run_entrypoint)
