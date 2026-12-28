@@ -443,7 +443,7 @@ function function_name {
 
 ## Pipelines
 
-- Break a pipeline of three or more commands (two or more `|`) across lines, ending each line with `| \` and indenting the continuation by one tab (or keeping it at the first command's indent when that command is itself broken across lines; see below). A two-command pipeline (a single `|`) stays on one line unless one of its commands must be broken across lines, and then that command starts on a line of its own after `| \`, as `update_portal_repository` in `release/_git.sh` does with `echo "${LIFERAY_RELEASE_GIT_REF}" | \` above a broken `grep`.
+- Break a pipeline of three or more commands (two or more `|`) across lines, ending each line with `| \` and indenting the continuation by one tab, unless the first command is itself broken across lines, as described below. A two-command pipeline (a single `|`) stays on one line unless one of its commands must be broken across lines, and then that command starts on a line of its own after `| \`, as `update_portal_repository` in `release/_git.sh` does with `echo "${LIFERAY_RELEASE_GIT_REF}" | \` above a broken `grep`.
 
 ```bash
 git log "tags/${ga_version}..HEAD" --pretty="%s %H" | \
@@ -456,7 +456,7 @@ git log "tags/${ga_version}..HEAD" --pretty="%s %H" | \
 		--serial > "${_BUILD_DIR}/release/release-notes.txt"
 ```
 
-- When the first command of a pipeline is itself broken across lines, align every following stage with that command instead of indenting it one more tab, the same way the stages of a pipeline inside `$( ... )` align with its first stage. The broken command's arguments already sit one tab deeper, so a following stage at that depth would read as one more argument.
+- When the first command of a pipeline is itself broken across lines, align every following stage with that command instead of indenting it one tab, as `pid_8080` in `_common.sh` does. The stages of a pipeline inside `$( ... )` align with its first stage the same way. The arguments of the broken command already sit one tab deeper, so a following stage at that depth would read as one more argument.
 
 ```bash
 ss \
