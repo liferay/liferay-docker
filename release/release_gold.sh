@@ -525,23 +525,18 @@ function tag_release {
 
 	if is_7_4_u_release
 	then
-		local repository
+		local temp_branch="release-$( \
+			echo "${_PRODUCT_VERSION}" | \
+			sed --regexp-extended --expression "s/-u/\./")"
 
-		for repository in liferay-portal liferay-portal-ee
-		do
-			local temp_branch="release-$( \
-				echo "${_PRODUCT_VERSION}" | \
-				sed --regexp-extended --expression "s/-u/\./")"
+		if [[ "$(invoke_github_api_delete "brianchandotcom" "liferay-portal-ee/git/refs/heads/${temp_branch}")" -eq "${LIFERAY_COMMON_EXIT_CODE_BAD}" ]]
+		then
+			lc_log ERROR "Unable to delete temp branch ${temp_branch} in brianchandotcom/liferay-portal-ee."
 
-			if [[ "$(invoke_github_api_delete "brianchandotcom" "${repository}/git/refs/heads/${temp_branch}")" -eq "${LIFERAY_COMMON_EXIT_CODE_BAD}" ]]
-			then
-				lc_log ERROR "Unable to delete temp branch ${temp_branch} in brianchandotcom/${repository}."
+			return "${LIFERAY_COMMON_EXIT_CODE_BAD}"
+		fi
 
-				return "${LIFERAY_COMMON_EXIT_CODE_BAD}"
-			fi
-
-			lc_log INFO "Temp branch ${temp_branch} was deleted successfully in brianchandotcom/${repository}."
-		done
+		lc_log INFO "Temp branch ${temp_branch} was deleted successfully in brianchandotcom/liferay-portal-ee."
 	fi
 }
 
